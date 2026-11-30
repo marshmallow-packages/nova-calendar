@@ -8,6 +8,8 @@ use Illuminate\Support\Carbon;
 
 use Laravel\Nova\Events\ServingNova;
 use Laravel\Nova\Nova;
+use Laravel\Nova\Http\Middleware\Authorize as NovaAuthorize;
+use Laravel\Nova\Http\Middleware\Authenticate as NovaAuthenticate;
 
 use Marshmallow\NovaCalendar\Http\Middleware\Authorize;
 use Marshmallow\NovaCalendar\Console\Commands\CreateDefaultCalendarDataProvider;
@@ -66,10 +68,14 @@ class ToolServiceProvider extends ServiceProvider
                 } else if (!strlen(trim($calendarConfig['uri']))) {
                     throw new \Exception("Empty calendar config option `uri` for calendar `$calendarKey` in config/nova-calendar.php");
                 } else {
-                    Nova::router(['nova', Authorize::class], $calendarConfig['uri'])
+                    // The tool middleware does not authenticate. Nova's Authenticate and
+                    // Authorize (the `viewNova` gate) are added explicitly.
+                    $middleware = ['nova', NovaAuthenticate::class, NovaAuthorize::class, Authorize::class];
+
+                    Nova::router($middleware, $calendarConfig['uri'])
                         ->group(__DIR__ . '/../routes/inertia.php');
 
-                    Route::middleware(['nova', Authorize::class])
+                    Route::middleware($middleware)
                         ->prefix('nova-vendor/marshmallow/nova-calendar/' . $calendarConfig['uri'])
                         ->group(__DIR__ . '/../routes/api.php');
                 }
